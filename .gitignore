@@ -1,0 +1,34 @@
+# Maven / Java
+target/
+*.jar
+*.war
+*.ear
+*.class
+.mvn/timing.properties
+.mvn/wrapper/maven-wrapper.jar
+
+# Frontend / Node
+node_modules/
+dist/
+dist-ssr/
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Logs & Runtime
+logs/
+*.log
+pids.json
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# IDEs & OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

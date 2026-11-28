@@ -1,0 +1,3 @@
+CREATE DATABASE recurringflex_user;
+CREATE DATABASE recurringflex_subscription;
+CREATE DATABASE recurringflex_payment;

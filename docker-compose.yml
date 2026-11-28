@@ -1,0 +1,109 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: recurringflex-postgres
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-raja@2006}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  eureka-server:
+    build: ./recurringflex-eureka/recurringflex-eureka
+    container_name: recurringflex-eureka
+    ports:
+      - "8761:8761"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8761/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+
+  user-service:
+    build: ./recurringflex-user-service/recurringflex-user-service
+    container_name: recurringflex-user-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    environment:
+      USER_DB_URL: jdbc:postgresql://postgres:5432/recurringflex_user
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-raja@2006}
+      EUREKA_URI: http://eureka-server:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:-RecurringFlexSuperSecretKey2026ForJwtSigning123456}
+    ports:
+      - "8081:8081"
+
+  payment-service:
+    build: ./recurringflex-payment-service/recurringflex-payment-service
+    container_name: recurringflex-payment-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    environment:
+      PAYMENT_DB_URL: jdbc:postgresql://postgres:5432/recurringflex_payment
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-raja@2006}
+      EUREKA_URI: http://eureka-server:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:-RecurringFlexSuperSecretKey2026ForJwtSigning123456}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-RecurringFlexInternalServiceSecret2026}
+    ports:
+      - "8083:8083"
+
+  subscription-service:
+    build: ./recurringflex-subscription-service/recurringflex-subscription-service
+    container_name: recurringflex-subscription-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    environment:
+      SUBSCRIPTION_DB_URL: jdbc:postgresql://postgres:5432/recurringflex_subscription
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-raja@2006}
+      EUREKA_URI: http://eureka-server:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:-RecurringFlexSuperSecretKey2026ForJwtSigning123456}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-RecurringFlexInternalServiceSecret2026}
+    ports:
+      - "8082:8082"
+
+  api-gateway:
+    build: ./recurringflex-gateway/recurringflex-gateway
+    container_name: recurringflex-api-gateway
+    depends_on:
+      - eureka-server
+      - user-service
+      - subscription-service
+      - payment-service
+    environment:
+      EUREKA_URI: http://eureka-server:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:-RecurringFlexSuperSecretKey2026ForJwtSigning123456}
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:8080
+    container_name: recurringflex-frontend
+    depends_on:
+      - api-gateway
+    ports:
+      - "5173:80"
+
+volumes:
+  pgdata:
